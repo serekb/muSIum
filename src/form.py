@@ -28,12 +28,12 @@ class AttractionField(ft.Container):
                 
         
 class FormField(ft.Container):
-    def __init__(self,  field_type="text", label = None, question = None,  options = None):
+    def __init__(self,  field_type="text", label = None, question = None,  options = None, on_change = None):
         super().__init__()
         self.name = label
         self.field_type = field_type
         if field_type == "text":
-            self.input_field = ft.TextField()
+            self.input_field = ft.TextField(on_change=on_change)
         elif field_type == "number":
             self.input_field = ft.TextField(key=label, keyboard_type=ft.KeyboardType.NUMBER)
         elif field_type == "checkbox":
@@ -103,22 +103,26 @@ class Application(ft.Container):
                 return
             
             if field.name == "searched_attraction":
-                print(f"Searching for attraction: {value}")
-                # tutaj i guess jakaś funkcja która wyszukuje attraction field z naszej bazy po wyszukaniu nazwy
-                # i wyświetla je w formie listy do wyboru
-                # self.fields = self.get_fields()
-                # self.content = self.build_content()
-                # self.update()
-                # return
+                if self.selected_attractions == []:
+                    print("No attractions selected. Please select at least one attraction.")
+                    field.content.controls.append(ft.Text(value="To pole jest wymagane", color=ft.Colors.RED, size=12))
+                    field.update()
+                return
                 
             self.formValues[field.name] = value
             
         self.phase += 1
+        if self.phase > 4:
+            print("Form submission complete. Final values:")
+            print(self.formValues)
+            print(list(attraction.name for attraction in self.selected_attractions))
+            self.run_prompt()
+            return
         self.fields = self.get_fields()
         self.content = self.build_content()
         self.update()
         print(self.formValues)
-        print(self.selected_attractions)
+        print(list(attraction.name for attraction in self.selected_attractions))
 
         
     def get_fields(self):
@@ -133,7 +137,7 @@ class Application(ft.Container):
             case 2:
                 if self.formValues.get("preselect") == "Tak":
                     return [
-                        FormField(question="Wpisz nazwę atrakcji", field_type="text", label="searched_attraction")
+                        FormField(question="Wpisz nazwę atrakcji", field_type="text", label="searched_attraction", on_change = lambda e: self.search_attractions(e))
                         ] + [
                             attraction for attraction in self.searched_attractions
                     ]
@@ -147,6 +151,10 @@ class Application(ft.Container):
                 return [
                     FormField(question="Poruszam się głównie pieszo", field_type="checkbox", label="walking"),
                     FormField(question="Jakie masz preferencje co do zwiedzania", field_type="radio", options = ["na świeżym powietrzu", "muzea", "ciekawostki", "inne/brak"], label="preferences"),
+                ]
+            case 4:
+                return [
+                    FormField(question="Wpisz wszystkie dodatkowe uwagi, które zostaną przekazane Sztucznej Inteligencji", field_type="text", label="extra")
                 ]
             case _:
                 raise ValueError("Unsupported phase")
@@ -163,18 +171,27 @@ class Application(ft.Container):
                     header = "Oto kilka naszych propozycji, które mogą Cię zainteresować"
             case 3:
                 header = "Powiedz nam coś więcej o sobie"
+            case 4:
+                header = "Dodatkowe uwagi"
+            case 5:
+                header = "Twój wygenerowany plan podróży"
             case _:
                 raise ValueError("Unsupported phase")
 
         return (ft.Text(value=header, color=ft.Colors.BLACK, size=30))
     
-    def search_attractions(self):
+    def search_attractions(self, e):
+        print(f"Searching for attractions based on: {e.control.value}")
         if not self.formValues.get("searched_attraction"):
             return []
         else:
+            '''      
+            WYSZUKIWANIE
             # tutaj i guess jakaś funkcja która wyszukuje attraction field z naszej bazy po wyszukaniu nazwy
             # i wyświetla je w formie listy do wyboru
-            pass
+            # niech zwraca w liście albo obiekty AttractionField (najlepiej) albo nazwy atrakcji
+            # '''
+            return []
         
     def select_attraction(self, e):
         e.control.selected = not e.control.selected
@@ -188,7 +205,22 @@ class Application(ft.Container):
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
 
-    
+    def run_prompt(self):
+        '''
+        GEMINI     
+        # miejsce na wywołanie prompta
+        # dane są w słowniku self.formValues i liście self.selected_attractions
+        # powodzenia
+        # '''
+        prompt = "test"
+        self.content = ft.Column(
+            controls=[
+                self.get_header(),
+                ft.Text(value=prompt, color=ft.Colors.BLACK, size=20)
+            ]
+        )
+        self.update()
+
 
 def form_run(page, phase, menu_return = None):
     app = Application(phase = phase)
