@@ -1,8 +1,34 @@
 import flet as ft
 
+class AttractionField(ft.Container):
+    def __init__(self, name, description, image_url, on_click=None):
+        super().__init__()
+        self.name = name
+        self.description = description
+        self.image_url = image_url
+        self.border = ft.Border.all(10, ft.Colors.GREY_300)
+        self.border_radius = ft.BorderRadius.all(30)
+        self.selected = False
+        self.on_click = on_click
+
+        self.content = ft.Column(
+            controls=[
+                ft.Text(value=name, color=ft.Colors.BLACK, size=20),
+                ft.Row(
+                    controls=[
+                        ft.Text(value=description, color=ft.Colors.BLACK, size=16),
+                        ft.Image(src=image_url, width=100, height=100)
+                    ]
+                )
+            ]
+        )
+        
+    def get_value(self):
+        return self.name
+                
         
 class FormField(ft.Container):
-    def __init__(self,  field_type="text", label = None, question = None, options = None):
+    def __init__(self,  field_type="text", label = None, question = None,  options = None):
         super().__init__()
         self.name = label
         self.field_type = field_type
@@ -35,17 +61,20 @@ class Application(ft.Container):
         super().__init__()
         self.phase= phase
         self.formValues = {}
-        self.formFields = []
+        self.fields = []
         #self.NUMFIELDS = 1
+        self.searched_attractions = []
+        self.selected_attractions = []
         
-        self.formFields = self.get_formFields()
+        self.fields = self.get_fields()
 
         self.content = self.build_content()
-
+    
     def build_content(self):
         return ft.Column(
-            controls=[
-                ft.Row(controls=[field]) for field in self.formFields
+            controls=
+                [self.get_header()] + [
+                ft.Row(controls=[field]) for field in self.fields
             ] + [
                 ft.FilledButton(
                     "Zatwierdź",
@@ -57,43 +86,121 @@ class Application(ft.Container):
         )
         
     def submit_form(self, e):
-        for field in self.formFields:
+        for field in self.fields:
             value = field.get_value()
             potential_error = field.content.controls[-1]
+            
+            #sprawdzanie czy już wyświetlił się komunikat o brakującym p[olu]
             if potential_error is not None and isinstance(potential_error, ft.Text) and potential_error.value == "To pole jest wymagane":
                 field.content.controls.pop()
                 field.update()
+                
+            #sprawdzanie czy pole jest puste i wyświetlanie komunikatu o błędzie
             if value is None or value == "":
                 field.content.controls.append(ft.Text(value="To pole jest wymagane", color=ft.Colors.RED, size=12))
                 field.update()
                 print(f"Field '{field.name}' is empty. Please fill it out.")
                 return
+            
+            if field.name == "searched_attraction":
+                print(f"Searching for attraction: {value}")
+                # tutaj i guess jakaś funkcja która wyszukuje attraction field z naszej bazy po wyszukaniu nazwy
+                # i wyświetla je w formie listy do wyboru
+                # self.fields = self.get_fields()
+                # self.content = self.build_content()
+                # self.update()
+                # return
+                
             self.formValues[field.name] = value
+            
         self.phase += 1
-        self.formFields = self.get_formFields()
+        self.fields = self.get_fields()
         self.content = self.build_content()
         self.update()
         print(self.formValues)
+        print(self.selected_attractions)
 
         
-    def get_formFields(self):
+    def get_fields(self):
         match self.phase:
             case 1:
                 return [
-                    FormField(question="Wybierz miasto", field_type="text", label="city"), #do sprawdzenie selection jako placeholder
+                    FormField(question="Wybierz miasto", field_type="text", label="city"), 
+                    #do sprawdzenie selection jako placeholder 
+                    #czy potencjalnie chcemy żeby to był jakiś dropdown nie wiem jak to zrobić
                     FormField(question="Masz już coś na oku?", field_type="radio", options=["Tak", "Poleć mi"], label="preselect"),
                 ]
             case 2:
+                if self.formValues.get("preselect") == "Tak":
+                    return [
+                        FormField(question="Wpisz nazwę atrakcji", field_type="text", label="searched_attraction")
+                        ] + [
+                            attraction for attraction in self.searched_attractions
+                    ]
+                else:
+                    return [
+                        #lista strakcji które poleca LLM?
+                        AttractionField(name="Muzeum Narodowe", description="cos wiecej", image_url = "https://flet.dev/img/logo.svg", on_click=lambda e: self.select_attraction(e)),
+                        AttractionField(name="Zamek Królewski", description="cos wiecej", image_url = "https://flet.dev/img/logo.svg", on_click=lambda e: self.select_attraction(e))
+                    ]
+            case 3:
                 return [
                     FormField(question="Poruszam się głównie pieszo", field_type="checkbox", label="walking"),
                     FormField(question="Jakie masz preferencje co do zwiedzania", field_type="radio", options = ["na świeżym powietrzu", "muzea", "ciekawostki", "inne/brak"], label="preferences"),
                 ]
             case _:
                 raise ValueError("Unsupported phase")
+            
+            
+    def get_header(self):
+        match self.phase:
+            case 1:
+                header = "Co dzisiaj zwiedzamy"
+            case 2:
+                if self.formValues.get("preselect") == "Tak":
+                    header = "Jakie masz preferencje co do zwiedzania"
+                else:
+                    header = "Oto kilka naszych propozycji, które mogą Cię zainteresować"
+            case 3:
+                header = "Powiedz nam coś więcej o sobie"
+            case _:
+                raise ValueError("Unsupported phase")
+
+        return (ft.Text(value=header, color=ft.Colors.BLACK, size=30))
+    
+    def search_attractions(self):
+        if not self.formValues.get("searched_attraction"):
+            return []
+        else:
+            # tutaj i guess jakaś funkcja która wyszukuje attraction field z naszej bazy po wyszukaniu nazwy
+            # i wyświetla je w formie listy do wyboru
+            pass
+        
+    def select_attraction(self, e):
+        e.control.selected = not e.control.selected
+        if e.control.selected:
+            self.selected_attractions.append(e.control)
+        else:
+            self.selected_attractions.remove(e.control)
+        if e.control.selected:
+            e.control.border = ft.Border.all(10, ft.Colors.GREEN_600)
+        else:
+            e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
+        e.control.update()
 
     
 
 def form_run(page, phase, menu_return = None):
     app = Application(phase = phase)
-    page.add(ft.Text(value="Co dzisiaj zwiedzamy", color=ft.Colors.BLACK, size=30))
+
+    
+    page.appbar = ft.AppBar(
+        leading=ft.Container(
+            content=ft.FilledButton("MENU", on_click=lambda e: menu_return(), width=150, height=50),
+            padding=10  
+        ),
+        leading_width=200,
+        bgcolor=ft.Colors.TRANSPARENT 
+    )
+    
     page.add(app)
