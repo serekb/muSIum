@@ -197,11 +197,9 @@ class Application(ft.Container):
         e.control.selected = not e.control.selected
         if e.control.selected:
             self.selected_attractions.append(e.control)
-        else:
-            self.selected_attractions.remove(e.control)
-        if e.control.selected:
             e.control.border = ft.Border.all(10, ft.Colors.GREEN_600)
         else:
+            self.selected_attractions.remove(e.control)
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
 
@@ -225,7 +223,6 @@ class Application(ft.Container):
 def form_run(page, phase, menu_return = None):
     app = Application(phase = phase)
 
-    
     page.appbar = ft.AppBar(
         leading=ft.Container(
             content=ft.FilledButton("MENU", on_click=lambda e: menu_return(), width=150, height=50),
