@@ -1,4 +1,5 @@
 import flet as ft
+import AI
 
 class AttractionField(ft.Container):
     def __init__(self, name, description, image_url, on_click=None):
@@ -204,17 +205,22 @@ class Application(ft.Container):
         e.control.update()
 
     def run_prompt(self):
-        '''
-        GEMINI     
-        # miejsce na wywołanie prompta
-        # dane są w słowniku self.formValues i liście self.selected_attractions
-        # powodzenia
-        # '''
-        prompt = "test"
         self.content = ft.Column(
             controls=[
                 self.get_header(),
-                ft.Text(value=prompt, color=ft.Colors.BLACK, size=20)
+                ft.ProgressRing( width=40, height=40,stroke_width=4)
+            ]
+        )
+        print(self.formValues["city"] + '\n')
+        client = AI.environment_preparation()
+        response = AI.generate_trip_plan(client, self.formValues['city'], self.formValues["preselect"] == "Poleć mi", self.selected_attractions,
+                                         3, self.formValues["walking"], self.formValues["preferences"],
+                                         'intensywnie', self.formValues["extra"])
+        #trzeba jeszcze dni i intensywność
+        self.content = ft.Column(
+            controls=[
+                self.get_header(),
+                ft.Text(value=response, color=ft.Colors.BLACK, size=20)
             ]
         )
         self.update()

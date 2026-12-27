@@ -1,1 +1,5 @@
 flet
+dotenv
+#google
+google-api-python-client
+google-genai
