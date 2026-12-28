@@ -1,10 +1,23 @@
 import flet as ft
+import flet_lottie as ftl
+from pathlib import Path
 import AI
 import instruction
 import form
 
+
 def main(page: ft.Page):
-    page.title = "Krzyżówki na dziś"
+    page.title = "muSIum"
+    
+    #window icon
+    icon_path = Path(__file__).parent / "assets" / "logo.ico"
+    page.window.icon = str(icon_path)
+    page.adaptive = True
+
+    #Background color - white
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.bgcolor = "#ffffff"
+
     page.adaptive = True
     page.theme = ft.Theme(
         color_scheme_seed=ft.Colors.INDIGO,
@@ -16,6 +29,38 @@ def main(page: ft.Page):
     )
     
     client = AI.environment_preparation()
+    #window size
+    page.window.width = 450
+    page.window.height = 750
+    page.window.min_width = 450
+    page.window.min_height = 750
+    page.window.resizable = True
+    page.window.center()
+
+    #loading overlay
+    loading = ft.Container(
+        visible = False,
+        expand = True,
+        alignment = ft.Alignment.CENTER,
+        content = ft.Column(
+            [
+                ftl.Lottie(
+                    src = "loading.json",
+                    repeat = True,
+                    reverse = False,
+                    animate = True,
+                    width = 200,
+                    height =200,
+                    scale = 2.0
+                ),
+                ft.Text("Trwa generowanie planu...", color = ft.Colors.BLACK, size = 16),
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            tight=True
+        )
+    )
+    page.overlay.append(loading)
     
     def run(phase, client = client):
         page.clean()
@@ -30,7 +75,14 @@ def main(page: ft.Page):
         page.appbar = None
         page.vertical_alignment = ft.MainAxisAlignment.CENTER
         page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-        
+
+        #adding app logo
+        logo = ft.Image(
+            src = "logo.png",
+            width = 250,
+            height = 250,
+        )
+
         layout = ft.Column(
             controls=[
                 ft.FilledButton("Zaczynamy", on_click=lambda e: run(phase = 1), width=200, height=50),
@@ -38,7 +90,15 @@ def main(page: ft.Page):
             ],
             alignment=ft.MainAxisAlignment.CENTER
         )
-        page.add(layout)
+        #page.add(buttons)
+        page.add(
+            ft.Column(
+                controls=[logo, layout],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                tight=True,
+                spacing = 20
+            )
+        )
 
     menu()
 

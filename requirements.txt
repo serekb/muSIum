@@ -1,5 +1,9 @@
 flet
+flet-lottie
 dotenv
+
+pathlib
+
 #google
 google-api-python-client
 google-genai
