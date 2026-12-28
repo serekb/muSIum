@@ -33,10 +33,12 @@ class FormField(ft.Container):
         super().__init__()
         self.name = label
         self.field_type = field_type
+        self.border = ft.Border.all(1, ft.Colors.GREY_300)
+        
         if field_type == "text":
             self.input_field = ft.TextField(on_change=on_change)
         elif field_type == "number":
-            self.input_field = ft.TextField(key=label, keyboard_type=ft.KeyboardType.NUMBER)
+            self.input_field = ft.TextField(key=label, keyboard_type=ft.KeyboardType.NUMBER,input_filter=ft.NumbersOnlyInputFilter())
         elif field_type == "checkbox":
             self.input_field = ft.Checkbox()
         elif field_type == "radio":
@@ -157,6 +159,8 @@ class Application(ft.Container):
                 return [
                     FormField(question="Poruszam się głównie pieszo", field_type="checkbox", label="walking"),
                     FormField(question="Jakie masz preferencje co do zwiedzania", field_type="radio", options = ["na świeżym powietrzu", "muzea", "ciekawostki", "inne/brak"], label="preferences"),
+                    FormField(question="Jak intensywnie chcesz zwiedzać", field_type="radio", options = ["intensywnie", "umiarkowanie", "spokojnie"], label="intensity"),
+                    FormField(question="Ile dni chcesz spędzić na zwiedzaniu", field_type="number", label="days")
                 ]
             case 4:
                 return [
@@ -235,7 +239,7 @@ def form_run(page, phase, client, menu_return = None):
 
     page.appbar = ft.AppBar(
         leading=ft.Container(
-            content=ft.FilledButton("MENU", on_click=lambda e: menu_return(), width=150, height=50),
+            content=ft.FilledButton("ZACZNIJ OD POCZĄTKU", on_click=lambda e: menu_return(), width=150, height=50),
             padding=10  
         ),
         leading_width=200,
