@@ -1,5 +1,6 @@
 import flet as ft
 import AI
+import asyncio
 import map
 
 class AttractionField(ft.Container):
@@ -65,7 +66,7 @@ class FormField(ft.Container):
         return self.input_field.value
 
 class Application(ft.Container):
-    def __init__(self, phase, client):
+    def __init__(self, phase, client, loading):
         super().__init__()
         self.phase= phase
         self.client = client
@@ -74,6 +75,8 @@ class Application(ft.Container):
         #self.NUMFIELDS = 1
         self.searched_attractions = []
         self.selected_attractions = []
+        self.loading = loading
+        
         
         self.fields = self.get_fields()
 
@@ -125,7 +128,9 @@ class Application(ft.Container):
             print("Form submission complete. Final values:")
             print(self.formValues)
             print(list(attraction.name for attraction in self.selected_attractions))
-            self.run_prompt()
+            if self.page is not None:
+                self.page.run_task(self.run_prompt)
+            #self.run_prompt()
             return
         self.fields = self.get_fields()
         self.content = self.build_content()
@@ -213,142 +218,150 @@ class Application(ft.Container):
             self.selected_attractions.remove(e.control)
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
-    '''
-    def run_prompt(self):
-        self.content = ft.Column(
-            controls=[
-                self.get_header(),
-                ft.ProgressRing( width=40, height=40,stroke_width=4)
-            ]
-        )
-        print(self.formValues["city"] + '\n')
-        response = AI.generate_trip_plan(self.client, self.formValues['city'], self.formValues["preselect"] == "Poleć mi", self.selected_attractions,
-                                         3, self.formValues["walking"], self.formValues["preferences"],
-                                         'intensywnie', self.formValues["extra"])
-        #trzeba jeszcze dni i intensywność
-        self.content = ft.Column(
-            controls=[
-                self.get_header(),
-                ft.Text(value=response, color=ft.Colors.BLACK, size=20)
-            ]
-        )
-        self.update()
-    '''
-    def run_prompt(self):
-            
-            self.content = ft.Column(
-                controls=[
-                    self.get_header(),
-                    ft.ProgressRing(width=40, height=40, stroke_width=4),
-                    ft.Text("Generuję plan i obliczam trasy piesze...", size=16),
-                ]
-            )
+
+    async def run_prompt(self):
+            #cleaning window
+            self.content = ft.Column(controls = [])
             self.update()
 
+            if self.loading is not None:
+                self.loading.visible = True
+                if self.page is not None:
+                    self.page.update()
 
-            selected_names = [a.name for a in self.selected_attractions]
-            response = AI.generate_trip_plan(
-                self.client,
-                self.formValues["city"],
-                self.formValues["preselect"] == "Poleć mi",
-                selected_names,
-                3,
-                self.formValues["walking"],
-                self.formValues["preferences"],
-                "intensywnie",
-                self.formValues["extra"],
-            )
+            try: 
+                selected_names = [a.name for a in self.selected_attractions]
 
-            # tu buduje sie zakładki dla każdego dnia
-            day_tabs = []
-            day_views = []
-            for day in response["trip_plan"]:
-                day_num = day["trip_day"]
-                attractions = day["attractions"]
-                coords = [(a["lat"], a["lon"]) for a in attractions]
+                #intensity values
+                if self.formValues["intensity"] == "intensywnie":
+                    intensity = "Co najmniej 10 zabytków dziennie"
+                elif self.formValues["intensity"] == "umiarkowanie":
+                    intensity = "Około 7 zabytków dziennie"
+                else: 
+                    intensity = "Nie więcej niż 5 zabytków dziennie"
 
-                # TRASA TUTEJ
-                route_info = map.get_walking_route(coords)
-
-                # Lista kart atrakcji z dystansem między nimi
-                day_items = [
-                    ft.Text(
-                        f"Łącznie pieszo: {route_info['total_distance_km']} km (~{route_info['total_duration_min']} min)",
-                        weight=ft.FontWeight.BOLD,
-                        color=ft.Colors.BLUE_700,
-                    )
-                ]
-
-                for i, attr in enumerate(attractions):
-                    day_items.append(
-                        ft.Container(
-                            content=ft.Column([
-                                ft.Text(f"{i+1}. {attr['attraction_name']}", weight=ft.FontWeight.BOLD, size=16),
-                                ft.Text(attr["attraction_description"], size=13),
-                            ]),
-                            padding=10,
-                            border=ft.Border.all(1, ft.Colors.GREY_300),
-                            border_radius=10,
-                        )
-                    )
-                    # odległość piesza miedzy punktami
-                    if i < len(route_info["legs"]):
-                        leg = route_info["legs"][i]
-                        day_items.append(
-                            ft.Text(
-                                f"   ↓ {leg['distance_m']} m (~{leg['duration_min']} min pieszo)",
-                                color=ft.Colors.GREY_700,
-                                size=12,
-                            )
-                        )
-
-                # Układ, lewo atrakcje, prawo mapka
-                day_view = ft.Row(
-                    controls=[
-                        ft.Column(controls=day_items, scroll=ft.ScrollMode.AUTO, width=380),
-                        ft.Container(
-                            content=map.build_day_map(attractions, route_info),
-                            expand=True,
-                            height=500,
-                            border_radius=12,
-                        ),
-                    ],
-                    expand=True,
+                print(intensity)
+                response = await asyncio.to_thread(
+                    AI.generate_trip_plan,
+                    self.client,
+                    self.formValues["city"],
+                    self.formValues["preselect"] == "Poleć mi",
+                    selected_names,
+                    self.formValues["days"],
+                    self.formValues["walking"],
+                    self.formValues["preferences"],
+                    intensity,
+                    self.formValues["extra"],
                 )
 
-                day_tabs.append(ft.Tab(label=f"Dzień {day_num}"))
-                day_views.append(day_view)
-
-            # Wyświetlanie
-            self.content = ft.Column(
-                controls=[
-                    self.get_header(),
-                    ft.Text(response["city_description"], size=14),
-                    ft.Text(f"Wskazówki: {response['trip_tips']}", size=13, italic=True),
-                    ft.Tabs(
-                        selected_index=0,
-                        length=len(day_tabs),
-                        expand=True,
-                        height=550,
-                        content=ft.Column(
-                            expand=True,
+                self.content = ft.Column(
                             controls=[
-                                ft.TabBar(tabs=day_tabs),
-                                ft.TabBarView(
-                                    expand=True,
-                                    controls=day_views,
-                                ),
-                            ],
-                        ),
+                                self.get_header(),
+                                ft.Text(value=response, color=ft.Colors.BLACK, size=20)
+                            ]
+                        )
+                self.update()
+            except Exception as e:
+                self.content = ft.Column(
+                            controls=[
+                                self.get_header(),
+                                ft.Text(value=f"Wystąpił błąd {e}", color=ft.Colors.RED, size=20)
+                                ]
+                            )
+                self.update()
+            finally:
+                if self.loading is not None:
+                    self.loading.visible = False
+                    self.page.update()
+                '''
+                # tu buduje sie zakładki dla każdego dnia
+                day_tabs = []
+                day_views = []
+                for day in response["trip_plan"]:
+                    day_num = day["trip_day"]
+                    attractions = day["attractions"]
+                    coords = [(a["lat"], a["lon"]) for a in attractions]
+
+                    # TRASA TUTEJ
+                    route_info = map.get_walking_route(coords)
+
+                    # Lista kart atrakcji z dystansem między nimi
+                    day_items = [
+                        ft.Text(
+                            f"Łącznie pieszo: {route_info['total_distance_km']} km (~{route_info['total_duration_min']} min)",
+                            weight=ft.FontWeight.BOLD,
+                            color=ft.Colors.BLUE_700,
+                        )
+                    ]
+
+                    for i, attr in enumerate(attractions):
+                        day_items.append(
+                            ft.Container(
+                                content=ft.Column([
+                                    ft.Text(f"{i+1}. {attr['attraction_name']}", weight=ft.FontWeight.BOLD, size=16),
+                                    ft.Text(attr["attraction_description"], size=13),
+                                ]),
+                                padding=10,
+                                border=ft.Border.all(1, ft.Colors.GREY_300),
+                                border_radius=10,
+                            )
+                        )
+                        # odległość piesza miedzy punktami
+                        if i < len(route_info["legs"]):
+                            leg = route_info["legs"][i]
+                            day_items.append(
+                                ft.Text(
+                                    f"   ↓ {leg['distance_m']} m (~{leg['duration_min']} min pieszo)",
+                                    color=ft.Colors.GREY_700,
+                                    size=12,
+                                )
+                            )
+                    # Układ, lewo atrakcje, prawo mapka
+                    day_view = ft.Row(
+                        controls=[
+                            ft.Column(controls=day_items, scroll=ft.ScrollMode.AUTO, width=380),
+                            ft.Container(
+                                content=map.build_day_map(attractions, route_info),
+                                expand=True,
+                                height=500,
+                                border_radius=12,
+                            ),
+                        ],
+                        expand=True,
                     )
-                ],
-                expand=True,
-            )
-            self.update()
 
-def form_run(page, phase, client, menu_return = None):
-    app = Application(phase = phase, client = client)
+                    day_tabs.append(ft.Tab(label=f"Dzień {day_num}"))
+                    day_views.append(day_view)
 
+                # Wyświetlanie
+                self.content = ft.Column(
+                    controls=[
+                        self.get_header(),
+                        ft.Text(response["city_description"], size=14),
+                        ft.Text(f"Wskazówki: {response['trip_tips']}", size=13, italic=True),
+                        ft.Tabs(
+                            selected_index=0,
+                            length=len(day_tabs),
+                            expand=True,
+                            height=550,
+                            content=ft.Column(
+                                expand=True,
+                                controls=[
+                                    ft.TabBar(tabs=day_tabs),
+                                    ft.TabBarView(
+                                        expand=True,
+                                        controls=day_views,
+                                    ),
+                                ],
+                            ),
+                        )
+                    ],
+                    expand=True,
+                )'''
+                self.update()
+
+def form_run(page, phase, client, menu_return = None, loading = None):
+    app = Application(phase = phase, client = client, loading = loading)
     page.appbar = ft.AppBar(
         leading=ft.Container(
             content=ft.FilledButton("ZACZNIJ OD POCZĄTKU", on_click=lambda e: menu_return(), width=150, height=50),

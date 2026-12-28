@@ -64,7 +64,7 @@ def main(page: ft.Page):
     
     def run(phase, client = client):
         page.clean()
-        form.form_run(page, menu_return=menu, phase = phase, client = client)
+        form.form_run(page, menu_return=menu, phase = phase, client = client, loading = loading)
         
     def more_info(phase):
         page.clean()

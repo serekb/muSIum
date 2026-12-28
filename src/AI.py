@@ -23,13 +23,11 @@ resp_schema = {
                                                             'attractions' : {'type': 'array', 'description': 'List of attractions planned for the day and in correct order',
                                                             'items' : {'type': 'object',
                                                                         'additionalProperties' : False,
-                                                                        'required': ['attraction_name', 'attraction_location', 'attraction_description', 'lat', 'lon'],
+                                                                        'required': ['attraction_name', 'attraction_location', 'attraction_description'],
                                                                         'properties' : {
                                                                             'attraction_name': {'type': 'string', 'description': 'Only one monument name'},
                                                                             'attraction_location': {'type': 'string', 'description': 'Adress or instructions how to get there'},
                                                                             'attraction_description' : {'type': 'string', 'description' : 'Short description of the monument, e.g. history'},
-                                                                            'lat': {'type': 'number', 'description': 'Latitude coordinate of the attraction'},
-                                                                            'lon': {'type': 'number', 'description': 'Longitude coordinate of the attraction'},
                                                                             }
                                                                         }
                                                                     }
@@ -53,8 +51,10 @@ def environment_preparation():
 
 def generate_input( city, suggest_attractions, attractions_list, days, mainly_on_foot, preferences, intensity, additional_info):
     input = "Stwórz plan zwiedzania dopasowany do preferencji użytkownika.\n "
-    input += "Plan musi byc ułożony z uwzględnienim optymalnych i możliwych do zrealizowania w określonym czasie tras. \n"
-    input += "Jeśli wybranych atrakcji jest za mało na dany dzień, plan powinien być uzupełniony o nowe, a informacja ta powinna być uwzględniona w tips \n" 
+    input += "Plan musi byc ułożony z uwzględnienim optymalnych i możliwych do zrealizowania w określonym czasie tras.\n "
+    #input += "Liczba zabytków danego dnia musi odpowiadać preferencjom użytkownika, nie może być mniejsza\n"
+    input += "Jeśli podanych zabytków jest za dużo, ogranicz do najpopularnijszych\n"
+    input += "Jeśli wybranych atrakcji jest za mało na dany dzień i wybraną intensywność, plan powinien być uzupełniony o nowe, a informacja ta powinna być uwzględniona w tips \n" 
     input += f"MIASTO: {city}\nLICZBA DNI: {days}\nINTENSYWNOŚĆ ZWIEDZANIA: {intensity}\n"
 
     if not suggest_attractions:
@@ -84,6 +84,7 @@ def generate_trip_plan( client, city, suggest_attractions, attractions_list, day
 
     #only for diagnostic purpose:
     print(control_tokens_usage(response.usage))
+    print(response.output_text)
     return json.loads(response.output_text)
 
 if __name__=="__main__":
