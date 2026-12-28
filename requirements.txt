@@ -1,5 +1,8 @@
-flet
+flet==1.2.1
 dotenv
 #google
 google-api-python-client
 google-genai
+
+flet_map==1.2.1
+requests

@@ -1,5 +1,6 @@
 import flet as ft
 import AI
+import map
 
 class AttractionField(ft.Container):
     def __init__(self, name, description, image_url, on_click=None):
@@ -205,7 +206,7 @@ class Application(ft.Container):
         else:
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
-
+    '''
     def run_prompt(self):
         self.content = ft.Column(
             controls=[
@@ -226,7 +227,119 @@ class Application(ft.Container):
             ]
         )
         self.update()
+    '''
+    def run_prompt(self):
+            
+            self.content = ft.Column(
+                controls=[
+                    self.get_header(),
+                    ft.ProgressRing(width=40, height=40, stroke_width=4),
+                    ft.Text("Generuję plan i obliczam trasy piesze...", size=16),
+                ]
+            )
+            self.update()
 
+
+            selected_names = [a.name for a in self.selected_attractions]
+            client = AI.environment_preparation()
+            response = AI.generate_trip_plan(
+                client,
+                self.formValues["city"],
+                self.formValues["preselect"] == "Poleć mi",
+                selected_names,
+                3,
+                self.formValues["walking"],
+                self.formValues["preferences"],
+                "intensywnie",
+                self.formValues["extra"],
+            )
+
+            # tu buduje sie zakładki dla każdego dnia
+            day_tabs = []
+            day_views = []
+            for day in response["trip_plan"]:
+                day_num = day["trip_day"]
+                attractions = day["attractions"]
+                coords = [(a["lat"], a["lon"]) for a in attractions]
+
+                # TRASA TUTEJ
+                route_info = map.get_walking_route(coords)
+
+                # Lista kart atrakcji z dystansem między nimi
+                day_items = [
+                    ft.Text(
+                        f"Łącznie pieszo: {route_info['total_distance_km']} km (~{route_info['total_duration_min']} min)",
+                        weight=ft.FontWeight.BOLD,
+                        color=ft.Colors.BLUE_700,
+                    )
+                ]
+
+                for i, attr in enumerate(attractions):
+                    day_items.append(
+                        ft.Container(
+                            content=ft.Column([
+                                ft.Text(f"{i+1}. {attr['attraction_name']}", weight=ft.FontWeight.BOLD, size=16),
+                                ft.Text(attr["attraction_description"], size=13),
+                            ]),
+                            padding=10,
+                            border=ft.Border.all(1, ft.Colors.GREY_300),
+                            border_radius=10,
+                        )
+                    )
+                    # odległość piesza miedzy punktami
+                    if i < len(route_info["legs"]):
+                        leg = route_info["legs"][i]
+                        day_items.append(
+                            ft.Text(
+                                f"   ↓ {leg['distance_m']} m (~{leg['duration_min']} min pieszo)",
+                                color=ft.Colors.GREY_700,
+                                size=12,
+                            )
+                        )
+
+                # Układ, lewo atrakcje, prawo mapka
+                day_view = ft.Row(
+                    controls=[
+                        ft.Column(controls=day_items, scroll=ft.ScrollMode.AUTO, width=380),
+                        ft.Container(
+                            content=map.build_day_map(attractions, route_info),
+                            expand=True,
+                            height=500,
+                            border_radius=12,
+                        ),
+                    ],
+                    expand=True,
+                )
+
+                day_tabs.append(ft.Tab(label=f"Dzień {day_num}"))
+                day_views.append(day_view)
+
+            # Wyświetlanie
+            self.content = ft.Column(
+                controls=[
+                    self.get_header(),
+                    ft.Text(response["city_description"], size=14),
+                    ft.Text(f"Wskazówki: {response['trip_tips']}", size=13, italic=True),
+                    ft.Tabs(
+                        selected_index=0,
+                        length=len(day_tabs),
+                        expand=True,
+                        height=550,
+                        content=ft.Column(
+                            expand=True,
+                            controls=[
+                                ft.TabBar(tabs=day_tabs),
+                                ft.TabBarView(
+                                    expand=True,
+                                    controls=day_views,
+                                ),
+                            ],
+                        ),
+                    )
+                ],
+                expand=True,
+            )
+            self.update()
 
 def form_run(page, phase, menu_return = None):
     app = Application(phase = phase)
