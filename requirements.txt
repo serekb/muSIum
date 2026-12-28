@@ -1,9 +1,14 @@
-flet
+#flet-alike libraries
+flet==1.2.1
 flet-lottie
-dotenv
+flet_map==1.2.1
 
-pathlib
-
+#google-related libraries
 #google
 google-api-python-client
 google-genai
+
+#other libraries
+dotenv
+pathlib
+requests
