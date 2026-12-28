@@ -1,15 +1,28 @@
 import flet as ft
 import flet_lottie as ftl
 import form
+from pathlib import Path
+
 def main(page: ft.Page):
-    page.title = "Krzyżówki na dziś"
-    page.adaptive = True
+    page.title = "muSIum"
     
+    #window icon
+    icon_path = Path(__file__).parent / "assets" / "logo.ico"
+    page.window.icon = str(icon_path)
+    page.adaptive = True
+
     #Background color - white
     page.theme_mode = ft.ThemeMode.LIGHT
     page.bgcolor = "#ffffff"
 
-
+    page.adaptive = True
+    page.theme = ft.Theme(
+            color_scheme_seed=ft.Colors.INDIGO,
+            color_scheme=ft.ColorScheme(
+            primary="#114919",         # exact brand primary
+            secondary=ft.Colors.AMBER, # accent not derived from the seed
+            surface="#7D8A7F",         # off-white page background
+        ))
     #window size
     page.window.width = 450
     page.window.height = 750
@@ -53,14 +66,30 @@ def main(page: ft.Page):
         page.appbar = None
         page.vertical_alignment = ft.MainAxisAlignment.CENTER
         page.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-        
+
+        #adding app logo
+        logo = ft.Image(
+            src = "logo.png",
+            width = 250,
+            height = 250,
+        )
+
         buttons = ft.Row(
             controls=[
                 ft.FilledButton("Zaczynamy", on_click=lambda e: run(phase = 1), width=200, height=50)
             ],
             alignment=ft.MainAxisAlignment.CENTER
         )
-        page.add(buttons)
+        
+        #page.add(buttons)
+        page.add(
+            ft.Column(
+                controls=[logo, buttons],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                tight=True,
+                spacing = 20
+            )
+        )
 
     menu()
 
