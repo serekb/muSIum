@@ -23,11 +23,13 @@ resp_schema = {
                                                             'attractions' : {'type': 'array', 'description': 'List of attractions planned for the day and in correct order',
                                                             'items' : {'type': 'object',
                                                                         'additionalProperties' : False,
-                                                                        'required': ['attraction_name', 'attraction_location', 'attraction_description'],
+                                                                        'required': ['attraction_name', 'attraction_location', 'attraction_description', 'lat', 'lon'],
                                                                         'properties' : {
                                                                             'attraction_name': {'type': 'string', 'description': 'Only one monument name'},
                                                                             'attraction_location': {'type': 'string', 'description': 'Adress or instructions how to get there'},
-                                                                            'attraction_description' : {'type': 'string', 'description' : 'Short description of the monument, e.g. history'}
+                                                                            'attraction_description' : {'type': 'string', 'description' : 'Short description of the monument, e.g. history'},
+                                                                            'lat': {'type': 'number', 'description': 'Latitude coordinate of the attraction'},
+                                                                            'lon': {'type': 'number', 'description': 'Longitude coordinate of the attraction'},
                                                                             }
                                                                         }
                                                                     }
