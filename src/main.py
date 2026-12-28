@@ -1,7 +1,10 @@
 import flet as ft
 import flet_lottie as ftl
-import form
 from pathlib import Path
+import AI
+import instruction
+import form
+
 
 def main(page: ft.Page):
     page.title = "muSIum"
@@ -17,12 +20,15 @@ def main(page: ft.Page):
 
     page.adaptive = True
     page.theme = ft.Theme(
-            color_scheme_seed=ft.Colors.INDIGO,
-            color_scheme=ft.ColorScheme(
+        color_scheme_seed=ft.Colors.INDIGO,
+        color_scheme=ft.ColorScheme(
             primary="#114919",         # exact brand primary
             secondary=ft.Colors.AMBER, # accent not derived from the seed
             surface="#7D8A7F",         # off-white page background
-        ))
+        ),
+    )
+    
+    client = AI.environment_preparation()
     #window size
     page.window.width = 450
     page.window.height = 750
@@ -56,10 +62,13 @@ def main(page: ft.Page):
     )
     page.overlay.append(loading)
     
-    
-    def run(phase):
+    def run(phase, client = client):
         page.clean()
-        form.form_run(page, menu_return=menu, phase = phase)
+        form.form_run(page, menu_return=menu, phase = phase, client = client)
+        
+    def more_info(phase):
+        page.clean()
+        instruction.instruction_run(page, menu_return=menu, phase = phase)
     
     def menu():
         page.clean()
@@ -74,17 +83,17 @@ def main(page: ft.Page):
             height = 250,
         )
 
-        buttons = ft.Row(
+        layout = ft.Column(
             controls=[
-                ft.FilledButton("Zaczynamy", on_click=lambda e: run(phase = 1), width=200, height=50)
+                ft.FilledButton("Zaczynamy", on_click=lambda e: run(phase = 1), width=200, height=50),
+                ft.Text(value = "Dowiedz się jak to działa", size=12, color=ft.Colors.BLACK, on_tap=lambda e: more_info(phase = 1), selectable=True)
             ],
             alignment=ft.MainAxisAlignment.CENTER
         )
-        
         #page.add(buttons)
         page.add(
             ft.Column(
-                controls=[logo, buttons],
+                controls=[logo, layout],
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 tight=True,
                 spacing = 20

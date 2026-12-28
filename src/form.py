@@ -33,10 +33,12 @@ class FormField(ft.Container):
         super().__init__()
         self.name = label
         self.field_type = field_type
+        self.border = ft.Border.all(1, ft.Colors.GREY_300)
+        
         if field_type == "text":
             self.input_field = ft.TextField(on_change=on_change)
         elif field_type == "number":
-            self.input_field = ft.TextField(key=label, keyboard_type=ft.KeyboardType.NUMBER)
+            self.input_field = ft.TextField(key=label, keyboard_type=ft.KeyboardType.NUMBER,input_filter=ft.NumbersOnlyInputFilter())
         elif field_type == "checkbox":
             self.input_field = ft.Checkbox()
         elif field_type == "radio":
@@ -44,6 +46,10 @@ class FormField(ft.Container):
                 content=ft.Row(
                     controls=[ft.Radio(value=option, label=option) for option in options]
                 )
+            )
+        elif field_type == "multichoice":
+            self.input_field = ft.Row(
+                controls=[ft.Checkbox(value=option, label=option) for option in options]
             )
         else:
             raise ValueError("Unsupported field type")
@@ -58,9 +64,10 @@ class FormField(ft.Container):
         return self.input_field.value
 
 class Application(ft.Container):
-    def __init__(self, phase):
+    def __init__(self, phase, client):
         super().__init__()
         self.phase= phase
+        self.client = client
         self.formValues = {}
         self.fields = []
         #self.NUMFIELDS = 1
@@ -130,7 +137,7 @@ class Application(ft.Container):
         match self.phase:
             case 1:
                 return [
-                    FormField(question="Wybierz miasto", field_type="text", label="city"), 
+                    FormField(question="Wybierz miasto", field_type="text", label="city"), #ft.SubmenuButton
                     #do sprawdzenie selection jako placeholder 
                     #czy potencjalnie chcemy żeby to był jakiś dropdown nie wiem jak to zrobić
                     FormField(question="Masz już coś na oku?", field_type="radio", options=["Tak", "Poleć mi"], label="preselect"),
@@ -152,6 +159,8 @@ class Application(ft.Container):
                 return [
                     FormField(question="Poruszam się głównie pieszo", field_type="checkbox", label="walking"),
                     FormField(question="Jakie masz preferencje co do zwiedzania", field_type="radio", options = ["na świeżym powietrzu", "muzea", "ciekawostki", "inne/brak"], label="preferences"),
+                    FormField(question="Jak intensywnie chcesz zwiedzać", field_type="radio", options = ["intensywnie", "umiarkowanie", "spokojnie"], label="intensity"),
+                    FormField(question="Ile dni chcesz spędzić na zwiedzaniu", field_type="number", label="days")
                 ]
             case 4:
                 return [
@@ -198,11 +207,9 @@ class Application(ft.Container):
         e.control.selected = not e.control.selected
         if e.control.selected:
             self.selected_attractions.append(e.control)
-        else:
-            self.selected_attractions.remove(e.control)
-        if e.control.selected:
             e.control.border = ft.Border.all(10, ft.Colors.GREEN_600)
         else:
+            self.selected_attractions.remove(e.control)
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
 
@@ -214,8 +221,7 @@ class Application(ft.Container):
             ]
         )
         print(self.formValues["city"] + '\n')
-        client = AI.environment_preparation()
-        response = AI.generate_trip_plan(client, self.formValues['city'], self.formValues["preselect"] == "Poleć mi", self.selected_attractions,
+        response = AI.generate_trip_plan(self.client, self.formValues['city'], self.formValues["preselect"] == "Poleć mi", self.selected_attractions,
                                          3, self.formValues["walking"], self.formValues["preferences"],
                                          'intensywnie', self.formValues["extra"])
         #trzeba jeszcze dni i intensywność
@@ -228,13 +234,12 @@ class Application(ft.Container):
         self.update()
 
 
-def form_run(page, phase, menu_return = None):
-    app = Application(phase = phase)
+def form_run(page, phase, client, menu_return = None):
+    app = Application(phase = phase, client = client)
 
-    
     page.appbar = ft.AppBar(
         leading=ft.Container(
-            content=ft.FilledButton("MENU", on_click=lambda e: menu_return(), width=150, height=50),
+            content=ft.FilledButton("ZACZNIJ OD POCZĄTKU", on_click=lambda e: menu_return(), width=150, height=50),
             padding=10  
         ),
         leading_width=200,
