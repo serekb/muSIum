@@ -26,6 +26,7 @@ resp_schema = {
                                                                         'required': ['attraction_name', 'attraction_location', 'attraction_description'],
                                                                         'properties' : {
                                                                             'attraction_name': {'type': 'string', 'description': 'Only one monument name'},
+                                                                            'attraction_id': {'type': 'integer', 'description': 'Attraction id from the list'},
                                                                             'attraction_location': {'type': 'string', 'description': 'Adress or instructions how to get there'},
                                                                             'attraction_description' : {'type': 'string', 'description' : 'Short description of the monument, e.g. history'},
                                                                             }
@@ -51,7 +52,7 @@ def environment_preparation():
 
 def generate_input( city, suggest_attractions, attractions_list,city_attractions, days, mainly_on_foot, preferences, intensity, additional_info):
     prompt = "Zadanie: utworzenie planu zwiedzania dopasowanego do preferencji użytkownika\n"
-    prompt += "Należy używać wyłącznie atrakcji z sekcji 'DOSTĘPNE ATRAKCJE' i zwracać nazwy IDENTYCZNE jak te przesłane w sekcji 'DOSTĘPNE ATRAKCJE'.\n"
+    prompt += "Należy używać wyłącznie atrakcji z sekcji 'DOSTĘPNE ATRAKCJE' i zwracać nazwy oraz odpowiadające im identyfikatory IDENTYCZNE jak te przesłane w sekcji 'DOSTĘPNE ATRAKCJE'.\n"
     prompt += "Plan musi być optymalny - atrakcje położone blisko powinny być zgrupowane w ramach jednego dnia.\n"
     prompt += "Należy uwzględnić wszystkie zabytki z sekcji 'ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ'."
     prompt += "Jeśli jest ich za dużo, trzeba ograniczyć je do najpopularniejszych, i uzasadnić wybór w sekji trip_tips\n"
