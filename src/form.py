@@ -12,14 +12,15 @@ class AttractionField(ft.Container):
         self.border_radius = ft.BorderRadius.all(30)
         self.selected = False
         self.on_click = on_click
+        self.expand = True
 
         self.content = ft.Column(
             controls=[
                 ft.Text(value=name, color=ft.Colors.BLACK, size=20),
                 ft.Row(
                     controls=[
-                        ft.Text(value=description, color=ft.Colors.BLACK, size=16),
-                        ft.Image(src=image_url, width=100, height=100)
+                        ft.Text(value=description, color=ft.Colors.BLACK, size=16, expand=True),
+                        ft.Image(src=image_url or "https://flet.dev/img/logo.svg", width=100, height=100)
                     ]
                 )
             ]
@@ -72,6 +73,7 @@ class Application(ft.Container):
         self.formValues = {}
         self.fields = []
         #self.NUMFIELDS = 1
+        self.city_attractions = []
         self.searched_attractions = []
         self.selected_attractions = []
         
@@ -80,58 +82,66 @@ class Application(ft.Container):
         self.content = self.build_content()
     
     def build_content(self):
-        return ft.Column(
-            controls=
-                [self.get_header()] + [
-                ft.Row(controls=[field]) for field in self.fields
-            ] + [
-                ft.FilledButton(
-                    "Zatwierdź",
-                    on_click=lambda e: self.submit_form(e),
-                    width=200,
-                    height=50,
-                )
-            ]
-        )
+            return ft.Column(
+                expand=True,
+                controls=[
+                    self.get_header(),
+                    ft.Column(
+                        controls=[ft.Row(controls=[field]) for field in self.fields],
+                        scroll=ft.ScrollMode.AUTO,
+                        expand=True,
+                    ),
+                    ft.FilledButton(
+                        "Zatwierdź",
+                        on_click=lambda e: self.submit_form(e),
+                        width=200,
+                        height=50,
+                    ),
+                ],
+            )
         
     def submit_form(self, e):
         for field in self.fields:
+            if not isinstance(field, FormField):
+                continue
             value = field.get_value()
-            potential_error = field.content.controls[-1]
-            
-            #sprawdzanie czy już wyświetlił się komunikat o brakującym p[olu]
-            if potential_error is not None and isinstance(potential_error, ft.Text) and potential_error.value == "To pole jest wymagane":
+            last = field.content.controls[-1]
+            if isinstance(last, ft.Text) and last.value == "To pole jest wymagane":
                 field.content.controls.pop()
                 field.update()
-                
-            #sprawdzanie czy pole jest puste i wyświetlanie komunikatu o błędzie
             if value is None or value == "":
                 field.content.controls.append(ft.Text(value="To pole jest wymagane", color=ft.Colors.RED, size=12))
                 field.update()
-                print(f"Field '{field.name}' is empty. Please fill it out.")
                 return
-            
-            if field.name == "searched_attraction":
-                if self.selected_attractions == []:
-                    print("No attractions selected. Please select at least one attraction.")
-                    field.content.controls.append(ft.Text(value="To pole jest wymagane", color=ft.Colors.RED, size=12))
-                    field.update()
-                return
-                
             self.formValues[field.name] = value
-            
+
+        if self.phase == 2 and not self.selected_attractions:
+            print("Wybierz przynajmniej jedną atrakcję") # to mozna jakos wyswietlic, ale nwm
+            return
+
+        if self.phase == 1:
+            self.selected_attractions = []
+
         self.phase += 1
+
+        if self.phase == 2:
+            if self.formValues["preselect"] == "Tak":
+                self.phase = 3  # pomijamy listę
+            else:
+                self.content = ft.Column(controls=[
+                    ft.Text(f"Szukam atrakcji w mieście {self.formValues['city']}...", size=20),
+                    ft.ProgressRing(),
+                ])
+                self.update()
+                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=100)
+
         if self.phase > 4:
-            print("Form submission complete. Final values:")
-            print(self.formValues)
-            print(list(attraction.name for attraction in self.selected_attractions))
             self.run_prompt()
             return
+
         self.fields = self.get_fields()
         self.content = self.build_content()
         self.update()
-        print(self.formValues)
-        print(list(attraction.name for attraction in self.selected_attractions))
 
         
     def get_fields(self):
@@ -144,18 +154,15 @@ class Application(ft.Container):
                     FormField(question="Masz już coś na oku?", field_type="radio", options=["Tak", "Poleć mi"], label="preselect"),
                 ]
             case 2:
-                if self.formValues.get("preselect") == "Tak":
-                    return [
-                        FormField(question="Wpisz nazwę atrakcji", field_type="text", label="searched_attraction", on_change = lambda e: self.search_attractions(e))
-                        ] + [
-                            attraction for attraction in self.searched_attractions
-                    ]
-                else:
-                    return [
-                        #lista strakcji które poleca LLM?
-                        AttractionField(name="Muzeum Narodowe", description="cos wiecej", image_url = "https://flet.dev/img/logo.svg", on_click=lambda e: self.select_attraction(e)),
-                        AttractionField(name="Zamek Królewski", description="cos wiecej", image_url = "https://flet.dev/img/logo.svg", on_click=lambda e: self.select_attraction(e))
-                    ]
+                return [
+                    AttractionField(
+                        name=attr["name"],
+                        description=attr["description"],
+                        image_url=attr["image_url"],
+                        on_click=lambda e: self.select_attraction(e),
+                    )
+                    for attr in self.city_attractions[:10]
+                ]
             case 3:
                 return [
                     FormField(question="Poruszam się głównie pieszo", field_type="checkbox", label="walking"),
@@ -348,6 +355,7 @@ class Application(ft.Container):
 
 def form_run(page, phase, client, menu_return = None):
     app = Application(phase = phase, client = client)
+    app.expand = True
 
     page.appbar = ft.AppBar(
         leading=ft.Container(
