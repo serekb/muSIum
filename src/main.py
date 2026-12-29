@@ -86,9 +86,10 @@ def main(page: ft.Page):
         layout = ft.Column(
             controls=[
                 ft.FilledButton("Zaczynamy", on_click=lambda e: run(phase = 1), width=200, height=50),
-                ft.Text(value = "Dowiedz się jak to działa", size=12, color=ft.Colors.BLACK, on_tap=lambda e: more_info(phase = 1), selectable=True)
+                ft.Text(value = "Dowiedz się jak to działa", size=12, text_align = ft.TextAlign.CENTER, color=ft.Colors.BLACK, on_tap=lambda e: more_info(phase = 1), selectable=True)
             ],
-            alignment=ft.MainAxisAlignment.CENTER
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER
         )
         #page.add(buttons)
         page.add(

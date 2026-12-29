@@ -1,8 +1,76 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import flet as ft
 
 from form import Application, FormField
+
+
+def test_multichoice_submission_stores_selected_options_by_label():
+    app = Application(phase=3, client=None)
+    field = FormField(
+        field_type="multichoice",
+        label="preferences",
+        question="What do you like?",
+        options=["outdoors", "museums", "history"],
+    )
+    field.input_field.controls[0].value = True
+    field.input_field.controls[2].value = True
+    app.fields = [field]
+
+    with patch.object(app, "update"):
+        app.submit_form(None)
+
+    assert app.formValues == {"preferences": ["outdoors", "history"]}
+
+
+def test_search_attractions_renders_matching_results_without_resetting_query():
+    app = Application(phase=2, client=None)
+    app.formValues["preselect"] = "Tak"
+    app.fields = app.get_fields()
+    app.content = app.build_content()
+    search_field = app.fields[0]
+    search_row = app.content.controls[1]
+    search_field.input_field.value = " muzeum "
+
+    with patch.object(app.content, "update"):
+        app.search_attractions(SimpleNamespace(control=search_field.input_field))
+
+    assert search_field.input_field.value == " muzeum "
+    assert app.content.controls[1] is search_row
+    assert app.fields == [search_field, app.example_attraction_list[0]]
+    assert app.content.controls[2].controls[0] is app.example_attraction_list[0]
+
+    search_field.input_field.value = ""
+    with patch.object(app.content, "update"):
+        app.search_attractions(SimpleNamespace(control=search_field.input_field))
+
+    assert app.fields == [search_field]
+    assert len(app.content.controls) == 3
+
+
+def test_submit_with_selected_search_result_advances_to_next_phase():
+    app = Application(phase=2, client=None)
+    app.formValues["preselect"] = "Tak"
+    search_field = FormField(
+        field_type="text",
+        label="searched_attraction",
+    )
+    search_field.input_field.value = "Muzeum"
+    attraction = app.example_attraction_list[0]
+    app.selected_attractions = [attraction]
+    app.fields = [search_field, attraction]
+
+    with patch.object(app, "update"):
+        app.submit_form(None)
+
+    assert app.phase == 3
+    assert [field.name for field in app.fields] == [
+        "walking",
+        "preferences",
+        "intensity",
+        "days",
+    ]
 
 
 def test_submit_form_updates_field_when_clearing_validation_message():
