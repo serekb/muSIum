@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 
 MODEL = 'gemini-3.5-flash-lite'
-SYSTEM_INSTRUCTIONS ='Rola: Asystent planowania podróży. Jeśli coś jest podane jako input nie szukaj dodatkowo informacji '
+SYSTEM_INSTRUCTIONS ='Rola: Asystent planowania podróży. Jeśli coś jest podane jako input ma byc traktowane jako źródło prawny i nie należy szukać dodatkowo tych samych informacji.'
 
 
 resp_schema = {
@@ -46,36 +46,42 @@ def environment_preparation():
     load_dotenv()
     key = os.getenv("GEMINI_API_KEY")
     if not key:
-        raise Exception("Niepoprawna konfiguracja. Dodaj do pliku .env zmienną GEMINI API KEY") 
+        raise Exception("Niepoprawna konfiguracja. Dodaj do pliku .env zmienną GEMINI_API_KEY") 
     return genai.Client(api_key = key)
 
-def generate_input( city, suggest_attractions, attractions_list, days, mainly_on_foot, preferences, intensity, additional_info):
-    input = "Stwórz plan zwiedzania dopasowany do preferencji użytkownika.\n "
-    input += "Plan musi byc ułożony z uwzględnienim optymalnych i możliwych do zrealizowania w określonym czasie tras.\n "
-    #input += "Liczba zabytków danego dnia musi odpowiadać preferencjom użytkownika, nie może być mniejsza\n"
-    input += "Jeśli podanych zabytków jest za dużo, ogranicz do najpopularnijszych\n"
-    input += "Jeśli wybranych atrakcji jest za mało na dany dzień i wybraną intensywność, plan powinien być uzupełniony o nowe, a informacja ta powinna być uwzględniona w tips \n" 
-    input += f"MIASTO: {city}\nLICZBA DNI: {days}\nINTENSYWNOŚĆ ZWIEDZANIA: {intensity}\n"
+def generate_input( city, suggest_attractions, attractions_list,city_attractions, days, mainly_on_foot, preferences, intensity, additional_info):
+    prompt = "Zadanie: utworzenie planu zwiedzania dopasowanego do preferencji użytkownika\n"
+    prompt += "Należy używać wyłącznie atrakcji z sekcji 'DOSTĘPNE ATRAKCJE' i zwracać nazwy IDENTYCZNE jak te przesłane w sekcji 'DOSTĘPNE ATRAKCJE'.\n"
+    prompt += "Plan musi być optymalny - atrakcje położone blisko powinny być zgrupowane w ramach jednego dnia.\n"
+    prompt += "Należy uwzględnić wszystkie zabytki z sekcji 'ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ'."
+    prompt += "Jeśli jest ich za dużo, trzeba ograniczyć je do najpopularniejszych, i uzasadnić wybór w sekji trip_tips\n"
+    prompt += "Jeśli wybranych atrakcji jest za mało na dany dzień i wybraną intensywność,"
+    prompt += "plan powinien być uzupełniony o nowe z listy 'DOSTĘPNE ATRAKCJE', a informacja ta powinna zostać uwzględniona w trip_tips \n" 
+    prompt += f"MIASTO: {city}\nLICZBA DNI: {days}\nINTENSYWNOŚĆ ZWIEDZANIA: {intensity}\n"
 
     if not suggest_attractions:
-        input += f"ATRAKCJE, KTÓRE TRZEBA UWZGLĘDNIĆ: {', '.join(attractions_list)}\n"
+        prompt += f"ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ: {', '.join(attractions_list)}\n"
+
+    prompt += f"DOSTĘPNE ATRAKCJE: {', '.join(city_attractions)}\n"
 
     if mainly_on_foot:
-        input += "PORUSZAM SIĘ GŁÓWNIE PIESZO\n"
+        prompt += "PORUSZAM SIĘ GŁÓWNIE PIESZO\n"
+    if preferences:
+        prompt += f"PREFERENCJE ODNOŚNIE ZWIEDZANIA: {', '.join(preferences)}\n"
+    if additional_info:
+        prompt += f"DODATKOWE UWAGI: {additional_info}"
 
-    input += f"PREFERENCJE ODNOŚNIE ZWIEDZANIA: {', '.join(preferences)}\n"
-    input += f"DODATKOWE UWAGI: {additional_info}"
-    return input
+    return prompt
 
 
 def control_tokens_usage( u ):
     return f'--TOKEN USAGE--\nINPUT: {u.total_input_tokens}\nOUTPUT: {u.total_output_tokens}\nTHOUGHT: {u.total_thought_tokens}\nTOTAL: {u.total_tokens}\n\n'
 
-def generate_trip_plan( client, city, suggest_attractions, attractions_list, days, mainly_on_foot, preferences, intensity, additional_info ):
+def generate_trip_plan( client, city, suggest_attractions, attractions_list, city_attractions, days, mainly_on_foot, preferences, intensity, additional_info ):
 
     response = client.interactions.create(
         model = MODEL,
-        input = generate_input(city, suggest_attractions, attractions_list, days, mainly_on_foot, preferences, intensity, additional_info),
+        input = generate_input(city, suggest_attractions, attractions_list,city_attractions, days, mainly_on_foot, preferences, intensity, additional_info),
         response_format={'type':'text',
                         'mime_type': 'application/json',
                         'schema': resp_schema },

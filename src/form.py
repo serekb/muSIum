@@ -231,6 +231,7 @@ class Application(ft.Container):
 
             try: 
                 selected_names = [a.name for a in self.selected_attractions]
+                city_attractions = [a.name for a in self.selected_attractions] #[a['name'] for a in self.city_attractions]
 
                 #intensity values
                 if self.formValues["intensity"] == "intensywnie":
@@ -247,6 +248,7 @@ class Application(ft.Container):
                     self.formValues["city"],
                     self.formValues["preselect"] == "Poleć mi",
                     selected_names,
+                    city_attractions,
                     self.formValues["days"],
                     self.formValues["walking"],
                     self.formValues["preferences"],
