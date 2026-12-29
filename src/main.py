@@ -35,7 +35,7 @@ def main(page: ft.Page):
     page.window.min_width = 450
     page.window.min_height = 750
     page.window.resizable = True
-    page.window.center()
+    page.run_task(page.window.center)
 
     #loading overlay
     loading = ft.Container(
