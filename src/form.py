@@ -2,6 +2,9 @@ import flet as ft
 import AI
 import map
 
+HOW_MANY_ATTRACTIONS_LIST = 100
+HOW_MANY_ATTRACTIONS_IN_FORM = 30
+
 class AttractionField(ft.Container):
     def __init__(self, name, description, image_url, on_click=None):
         super().__init__()
@@ -126,14 +129,16 @@ class Application(ft.Container):
 
         if self.phase == 2:
             if self.formValues["preselect"] == "Tak":
-                self.phase = 3  # pomijamy listę
-            else:
                 self.content = ft.Column(controls=[
                     ft.Text(f"Szukam atrakcji w mieście {self.formValues['city']}...", size=20),
                     ft.ProgressRing(),
                 ])
                 self.update()
-                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=100)
+                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=HOW_MANY_ATTRACTIONS_LIST)
+            else:
+                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=HOW_MANY_ATTRACTIONS_LIST)
+                self.phase = 3  # pomijamy listę
+                
 
         if self.phase > 4:
             self.run_prompt()
@@ -161,7 +166,7 @@ class Application(ft.Container):
                         image_url=attr["image_url"],
                         on_click=lambda e: self.select_attraction(e),
                     )
-                    for attr in self.city_attractions[:10]
+                    for attr in self.city_attractions[:HOW_MANY_ATTRACTIONS_IN_FORM]
                 ]
             case 3:
                 return [
@@ -184,8 +189,6 @@ class Application(ft.Container):
                 header = "Co dzisiaj zwiedzamy"
             case 2:
                 if self.formValues.get("preselect") == "Tak":
-                    header = "Jakie masz preferencje co do zwiedzania"
-                else:
                     header = "Oto kilka naszych propozycji, które mogą Cię zainteresować"
             case 3:
                 header = "Powiedz nam coś więcej o sobie"
