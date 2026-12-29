@@ -77,6 +77,7 @@ class Application(ft.Container):
         self.fields = []
         #self.NUMFIELDS = 1
         self.city_attractions = []
+        self.city_attractions_dict = {}
         self.searched_attractions = []
         self.selected_attractions = []
         
@@ -138,6 +139,8 @@ class Application(ft.Container):
             else:
                 self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=HOW_MANY_ATTRACTIONS_LIST)
                 self.phase = 3  # pomijamy listę
+
+            self.city_attractions_dict = {attr["name"]: {"ID": i} for i, attr in enumerate(self.city_attractions, start=1)}
                 
 
         if self.phase > 4:
