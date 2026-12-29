@@ -143,8 +143,8 @@ class Application(ft.Container):
             self.formValues[field.name] = value
 
         if self.phase == 2 and not self.selected_attractions:
-            print("Wybierz przynajmniej jedn─ů atrakcj─Ö") # to mozna jakos wyswietlic, ale nwm
-            return
+            print("Wybierz przynajmniej jedną atrakcję") # to mozna jakos wyswietlic, ale nwm
+            #return
 
         if self.phase == 1:
             self.selected_attractions = []
@@ -152,24 +152,14 @@ class Application(ft.Container):
         self.phase += 1
 
         if self.phase == 2:
-            if self.formValues["preselect"] == "Tak":
-                self.content = ft.Column(controls=[
-                    ft.Text(f"Szukam atrakcji w mie┼Ťcie {self.formValues['city']}...", size=20),
-                    ft.ProgressRing(),
-                ])
-                self.update()
-                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=HOW_MANY_ATTRACTIONS_LIST)
-            else:
-                self.city_attractions = map.get_city_attractions(self.formValues["city"], limit=HOW_MANY_ATTRACTIONS_LIST)
-                self.phase = 3  # pomijamy list─Ö
-
-            self.city_attractions_dict = {attr["name"]: {"ID": i} for i, attr in enumerate(self.city_attractions, start=1)}
-                
+            if self.page is not None:
+                self.page.run_task(self.get_attractions)
+                return
 
         if self.phase > 4:
-            print("Form submission complete. Final values:")
-            print(self.formValues)
-            print(list(attraction.name for attraction in self.selected_attractions))
+            #print("Form submission complete. Final values:")
+            #print(self.formValues)
+            #print(list(attraction.name for attraction in self.selected_attractions))
             if self.page is not None:
                 self.page.run_task(self.run_prompt)
             #self.run_prompt()
@@ -178,15 +168,40 @@ class Application(ft.Container):
         self.content = self.build_content()
         self.update()
 
+    async def get_attractions(self):
+        self.show_loading("Trwa pobieranie zabytków z bazy...", True)
+        try:
+            self.city_attractions = await asyncio.to_thread(
+            map.get_city_attractions,
+            self.formValues["city"], 
+            limit=HOW_MANY_ATTRACTIONS_LIST)
+
+            if self.formValues["preselect"] != "Tak":
+                self.phase = 3  # pomijamy listę
+
+            for idx,attraction in enumerate(self.city_attractions):
+                attraction["id"] = idx
+            #self.city_attractions_dict = {attr["name"]: {"ID": i} for i, attr in enumerate(self.city_attractions, start=1)}
+        except Exception as e:
+            self.content = ft.Column(
+                    controls=[
+                        self.get_header(),
+                        ft.Text(value=f"Wystąpił błąd {e}", color=ft.Colors.RED, size=20)
+                        ]
+                    )
+            self.update()
+        finally:
+            self.hide_loading()
+            self.fields = self.get_fields()
+            self.content = self.build_content()
+            self.update()
         
     def get_fields(self):
         match self.phase:
             case 1:
                 return [
                     FormField(question="Wybierz miasto", field_type="text", label="city"), #ft.SubmenuButton
-                    #do sprawdzenie selection jako placeholder 
-                    #czy potencjalnie chcemy ┼╝eby to by┼é jaki┼Ť dropdown nie wiem jak to zrobi─ç
-                    FormField(question="Masz ju┼╝ co┼Ť na oku?", field_type="radio", options=["Tak", "Pole─ç mi"], label="preselect"),
+                    FormField(question="Masz już coś na oku?", field_type="radio", options=["Tak", "Poleć mi"], label="preselect"),
                 ]
             case 2:
                 return [
@@ -268,7 +283,6 @@ class Application(ft.Container):
             else: 
                 intensity = "Nie więcej niż 5 zabytków dziennie"
 
-            print(intensity)
             response = await asyncio.to_thread(
                 AI.generate_trip_plan,
                 self.client,

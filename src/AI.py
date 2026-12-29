@@ -63,7 +63,9 @@ def generate_input( city, suggest_attractions, attractions_list,city_attractions
     if not suggest_attractions:
         prompt += f"ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ: {', '.join(attractions_list)}\n"
 
-    prompt += f"DOSTĘPNE ATRAKCJE: {', '.join(city_attractions)}\n"
+    format = ", ".join(f"{id}:{name}" for name, id in city_attractions)
+    prompt += f"DOSTĘPNE ATRAKCJE Z INDEKSAMI: {format}\n"
+
 
     if mainly_on_foot:
         prompt += "PORUSZAM SIĘ GŁÓWNIE PIESZO\n"
