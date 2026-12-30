@@ -3,7 +3,26 @@ from unittest.mock import patch
 
 import flet as ft
 
-from form import Application, FormField
+from form import AttractionField, Application, FormField
+
+
+def test_attraction_field_formats_text_and_frames_image():
+    field = AttractionField(
+        name="Museum",
+        description="a historic building",
+        image_url="museum.png",
+    )
+
+    title, details = field.content.controls
+    description, image_frame = details.controls
+
+    assert field.description == "A historic building"
+    assert title.text_align == ft.TextAlign.CENTER
+    assert description.value == "A historic building"
+    assert description.text_align == ft.TextAlign.CENTER
+    assert isinstance(image_frame, ft.Container)
+    assert image_frame.border == ft.Border.all(1, ft.Colors.BLACK)
+    assert image_frame.border_radius == ft.BorderRadius.all(0)
 
 
 def test_multichoice_submission_stores_selected_options_by_label():
@@ -25,8 +44,23 @@ def test_multichoice_submission_stores_selected_options_by_label():
 
 
 def test_search_attractions_renders_matching_results_without_resetting_query():
-    app = Application(phase=2, client=None)
+    app = Application(phase=1, client=None, loading=None, loading_text=None)
     app.formValues["preselect"] = "Tak"
+    app.phase = 2
+    app.city_attractions = [
+        {
+            "id": 0,
+            "name": "Muzeum Narodowe",
+            "description": "A museum",
+            "image_url": "museum.png",
+        },
+        {
+            "id": 1,
+            "name": "Zamek Królewski",
+            "description": "A castle",
+            "image_url": "castle.png",
+        },
+    ]
     app.fields = app.get_fields()
     app.content = app.build_content()
     search_field = app.fields[0]
@@ -38,8 +72,8 @@ def test_search_attractions_renders_matching_results_without_resetting_query():
 
     assert search_field.input_field.value == " muzeum "
     assert app.content.controls[1] is search_row
-    assert app.fields == [search_field, app.example_attraction_list[0]]
-    assert app.content.controls[2].controls[0] is app.example_attraction_list[0]
+    assert app.fields == [search_field, app.city_attractions_dict[0]]
+    assert app.content.controls[2].controls[0] is app.city_attractions_dict[0]
 
     search_field.input_field.value = ""
     with patch.object(app.content, "update"):
@@ -47,6 +81,28 @@ def test_search_attractions_renders_matching_results_without_resetting_query():
 
     assert app.fields == [search_field]
     assert len(app.content.controls) == 3
+
+
+def test_phase_two_renders_search_box_and_city_attractions():
+    app = Application(phase=1, client=None, loading=None, loading_text=None)
+    app.formValues["preselect"] = "Tak"
+    app.phase = 2
+    app.city_attractions = [
+        {
+            "id": 0,
+            "name": "Muzeum Narodowe",
+            "description": "A museum",
+            "image_url": "museum.png",
+        }
+    ]
+
+    app.fields = app.get_fields()
+    app.content = app.build_content()
+
+    assert app.fields[0].name == "searched_attraction"
+    assert app.fields[1].name == "Muzeum Narodowe"
+    assert app.content.controls[1].controls[0] is app.fields[0]
+    assert app.content.controls[2].controls[0] is app.fields[1]
 
 
 def test_submit_with_selected_search_result_advances_to_next_phase():

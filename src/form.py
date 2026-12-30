@@ -9,40 +9,70 @@ HOW_MANY_ATTRACTIONS_IN_FORM = 30
 class AttractionField(ft.Container):
     def __init__(self, name, description, image_url, on_click=None):
         super().__init__()
-        self.name = name
-        self.description = description
-        self.image_url = image_url
         self.border = ft.Border.all(10, ft.Colors.GREY_300)
         self.border_radius = ft.BorderRadius.all(30)
-        self.selected = False
-        self.on_click = on_click
         self.expand = True
+        self.max_width = 400
+                
+        self.name = name
+        self.description = description[:1].upper() + description[1:] if description else ""
+        self.image_url = image_url
+
+        self.on_click = on_click
+        
         self.obligatory=False
+        self.selected = False
 
         self.content = ft.Column(
             controls=[
-                ft.Text(value=name, color=ft.Colors.BLACK, size=20),
+                ft.Text(
+                    value=name,
+                    color=ft.Colors.BLACK,
+                    size=20,
+                    text_align=ft.TextAlign.CENTER,
+                ),
                 ft.Row(
                     controls=[
-                        ft.Text(value=description, color=ft.Colors.BLACK, size=16, expand=True),
-                        ft.Image(src=image_url or "https://flet.dev/img/logo.svg", width=100, height=100)
-                    ]
+                        ft.Text(
+                            value=self.description,
+                            color=ft.Colors.BLACK,
+                            size=16,
+                            expand=True,
+                            text_align=ft.TextAlign.CENTER,
+                        ),
+                        ft.Container(
+                            content=ft.Image(
+                                src=image_url,
+                                width=100,
+                                height=100,
+                            ),
+                            border=ft.Border.all(1, ft.Colors.BLACK), # to nie wygląda dobrze ale nie wiem co tu zrobić
+                            border_radius=ft.BorderRadius.all(0),
+                            padding=0,
+                        ),
+                    ],
+                    alignment=ft.MainAxisAlignment.CENTER,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER
                 )
-            ]
+            ],
+            alignment=ft.MainAxisAlignment.CENTER,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER
         )
-        
+
     def get_value(self):
         return self.name
-                
-        
+
+
 class FormField(ft.Container):
     def __init__(self,  field_type="text", label = None, question = None,  options = None, on_change = None, obligatory = False):
         super().__init__()
-        self.name = label
-        self.field_type = field_type
         self.border = ft.Border.all(3, ft.Colors.GREY_700)
         self.border_radius = ft.BorderRadius.all(10)
         self.padding = 10
+        self.max_width = 400
+        
+        self.name = label
+        self.field_type = field_type
         self.obligatory = obligatory
         
         if field_type == "text":
@@ -263,19 +293,22 @@ class Application(ft.Container):
                               obligatory=True),
                 ]
             case 2:
-                return [
-                        FormField(question="Wpisz nazwę atrakcji",
-                                  field_type="text",
-                                  label="searched_attraction",
-                                  on_change = lambda e: self.search_attractions(e))
-                        ] +
-                        [
-                    AttractionField(
+                self.city_attractions_dict = {
+                    attr["id"]: AttractionField(
                         name=attr["name"],
                         description=attr["description"],
                         image_url=attr["image_url"],
                         on_click=lambda e: self.select_attraction(e),
                     )
+                    for attr in self.city_attractions
+                }
+                return [
+                    FormField(question="Wpisz nazwę atrakcji",
+                              field_type="text",
+                              label="searched_attraction",
+                              on_change=lambda e: self.search_attractions(e))
+                ] + [
+                    self.city_attractions_dict[attr["id"]]
                     for attr in self.city_attractions[:HOW_MANY_ATTRACTIONS_IN_FORM]
                 ]
             case 3:
@@ -286,7 +319,7 @@ class Application(ft.Container):
                     
                     FormField(question="Jakie masz preferencje co do zwiedzania",
                               field_type="multichoice",
-                              options = ["na świeżym powietrzu", "muzea", "ciekawostki", "inne/brak"],
+                              options = ["tereny zielone", "muzea", "historia", "sekrety lokalnych mieszkańców", "inne/brak"],
                               label="preferences",
                               obligatory=True),
                     
@@ -335,17 +368,22 @@ class Application(ft.Container):
             field for field in self.fields if field.name == "searched_attraction"
         )
         self.searched_attractions = [
-            attraction
-            for attraction in self.example_attraction_list
-            if query and query in attraction.name.casefold()
+            self.city_attractions_dict[attraction["id"]]
+            for attraction in self.city_attractions
+            if query and query in attraction["name"].casefold()
         ]
+        if e.control.value == "":
+            self.searched_attractions = [
+                self.city_attractions_dict[attraction["id"]]
+                for attraction in self.city_attractions[:HOW_MANY_ATTRACTIONS_IN_FORM]
+            ]
+        
         self.fields = [search_field] + self.searched_attractions
         self.content.controls[2:-1] = [
             self.build_field_row(attraction)
             for attraction in self.searched_attractions
         ]
         self.content.update()
-        print(self.selected_attractions)
         
     def select_attraction(self, e):
         e.control.selected = not e.control.selected
