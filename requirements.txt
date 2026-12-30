@@ -12,3 +12,4 @@ google-genai
 dotenv
 pathlib
 requests
+asyncio

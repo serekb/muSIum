@@ -1,6 +1,10 @@
 import flet as ft
 import AI
+import asyncio
 import map
+
+HOW_MANY_ATTRACTIONS_LIST = 100
+HOW_MANY_ATTRACTIONS_IN_FORM = 30
 
 class AttractionField(ft.Container):
     def __init__(self, name, description, image_url, on_click=None):
@@ -12,6 +16,7 @@ class AttractionField(ft.Container):
         self.border_radius = ft.BorderRadius.all(30)
         self.selected = False
         self.on_click = on_click
+        self.expand = True
         self.obligatory=False
 
         self.content = ft.Column(
@@ -19,8 +24,8 @@ class AttractionField(ft.Container):
                 ft.Text(value=name, color=ft.Colors.BLACK, size=20),
                 ft.Row(
                     controls=[
-                        ft.Text(value=description, color=ft.Colors.BLACK, size=16),
-                        ft.Image(src=image_url, width=100, height=100)
+                        ft.Text(value=description, color=ft.Colors.BLACK, size=16, expand=True),
+                        ft.Image(src=image_url or "https://flet.dev/img/logo.svg", width=100, height=100)
                     ]
                 )
             ]
@@ -80,7 +85,7 @@ class FormField(ft.Container):
         return self.input_field.value
 
 class Application(ft.Container):
-    def __init__(self, phase, client):
+    def __init__(self, phase, client, loading, loading_text):
         super().__init__()
         self.phase= phase
         self.client = client
@@ -88,8 +93,13 @@ class Application(ft.Container):
         self.formValues = {}
         self.fields = []
         #self.NUMFIELDS = 1
+        self.city_attractions = []
+        self.city_attractions_dict = {}
         self.searched_attractions = []
         self.selected_attractions = []
+        self.loading = loading
+        self.loading_text = loading_text
+        
         
         self.example_attraction_list = [
                         #lista strakcji które poleca LLM?
@@ -107,6 +117,21 @@ class Application(ft.Container):
         self.fields = self.get_fields()
 
         self.content = self.build_content()
+
+    def show_loading(self, message):
+        
+        if self.loading is not None:
+            self.loading_text.value = message
+            self.loading.visible = True
+            if self.page is not None:
+                self.page.update()
+
+    def hide_loading(self):
+        if self.loading is not None:
+            self.loading.visible = False
+            if self.page is not None:
+                self.page.update()
+
     
     def build_content(self):
         return ft.Column(
@@ -140,6 +165,8 @@ class Application(ft.Container):
         
     def submit_form(self, e):
         for field in self.fields:
+            if not isinstance(field, FormField):
+                continue
             value = field.get_value()
             potential_error = field.content.controls[-1]
             
@@ -152,7 +179,6 @@ class Application(ft.Container):
             if field.obligatory and (value is None or value == "" or value == []):
                 field.content.controls.append(ft.Text(value="To pole jest wymagane", color=ft.Colors.RED, size=12))
                 field.update()
-                print(f"Field '{field.name}' is empty. Please fill it out.")
                 return
             
             if field.name == "searched_attraction" and not self.selected_attractions:
@@ -165,20 +191,61 @@ class Application(ft.Container):
             #     self.phase += 1
             
             self.formValues[field.name] = value
-            
+
+        if self.phase == 2 and not self.selected_attractions:
+            print("Wybierz przynajmniej jedną atrakcję") # to mozna jakos wyswietlic, ale nwm
+            #return
+
+        if self.phase == 1:
+            self.selected_attractions = []
+
         self.phase += 1
+
+        if self.phase == 2:
+            if self.page is not None:
+                self.page.run_task(self.get_attractions)
+                return
+
         if self.phase > 4:
-            print("Form submission complete. Final values:")
-            print(self.formValues)
-            print(list(attraction.name for attraction in self.selected_attractions))
-            self.run_prompt()
+            #print("Form submission complete. Final values:")
+            #print(self.formValues)
+            #print(list(attraction.name for attraction in self.selected_attractions))
+            if self.page is not None:
+                self.page.run_task(self.run_prompt)
+            #self.run_prompt()
             return
         self.fields = self.get_fields()
         self.content = self.build_content()
         self.update()
-        print(self.formValues)
-        print(list(attraction.name for attraction in self.selected_attractions))
-    
+
+    async def get_attractions(self):
+        self.show_loading("Trwa pobieranie zabytków z bazy...")
+        try:
+            self.city_attractions = await asyncio.to_thread(
+            map.get_city_attractions,
+            self.formValues["city"], 
+            limit=HOW_MANY_ATTRACTIONS_LIST)
+
+            if self.formValues["preselect"] != "Tak":
+                self.phase = 3  # pomijamy listę
+
+            for idx,attraction in enumerate(self.city_attractions):
+                attraction["id"] = idx
+            #self.city_attractions_dict = {attr["name"]: {"ID": i} for i, attr in enumerate(self.city_attractions, start=1)}
+        except Exception as e:
+            self.content = ft.Column(
+                    controls=[
+                        self.get_header(),
+                        ft.Text(value=f"Wystąpił błąd {e}", color=ft.Colors.RED, size=20)
+                        ]
+                    )
+            self.update()
+        finally:
+            self.hide_loading()
+            self.fields = self.get_fields()
+            self.content = self.build_content()
+            self.update()
+        
     def get_fields(self):
         match self.phase:
             case 1:
@@ -196,17 +263,21 @@ class Application(ft.Container):
                               obligatory=True),
                 ]
             case 2:
-                if self.formValues.get("preselect") == "Tak":
-                    return [
+                return [
                         FormField(question="Wpisz nazwę atrakcji",
                                   field_type="text",
                                   label="searched_attraction",
                                   on_change = lambda e: self.search_attractions(e))
-                        ] + [
-                            attraction for attraction in self.searched_attractions
-                    ]
-                else:
-                    return self.example_attraction_list
+                        ] +
+                        [
+                    AttractionField(
+                        name=attr["name"],
+                        description=attr["description"],
+                        image_url=attr["image_url"],
+                        on_click=lambda e: self.select_attraction(e),
+                    )
+                    for attr in self.city_attractions[:HOW_MANY_ATTRACTIONS_IN_FORM]
+                ]
             case 3:
                 return [
                     FormField(question="Poruszam się głównie pieszo",
@@ -246,8 +317,6 @@ class Application(ft.Container):
                 header = "Co dzisiaj zwiedzamy"
             case 2:
                 if self.formValues.get("preselect") == "Tak":
-                    header = "Jakie masz preferencje co do zwiedzania"
-                else:
                     header = "Oto kilka naszych propozycji, które mogą Cię zainteresować"
             case 3:
                 header = "Powiedz nam coś więcej o sobie"
@@ -287,52 +356,58 @@ class Application(ft.Container):
             self.selected_attractions.remove(e.control)
             e.control.border = ft.Border.all(10, ft.Colors.GREY_300)
         e.control.update()
-    '''
-    def run_prompt(self):
-        self.content = ft.Column(
-            controls=[
-                self.get_header(),
-                ft.ProgressRing( width=40, height=40,stroke_width=4)
-            ]
-        )
-        print(self.formValues["city"] + '\n')
-        response = AI.generate_trip_plan(self.client, self.formValues['city'], self.formValues["preselect"] == "Poleć mi", self.selected_attractions,
-                                         3, self.formValues["walking"], self.formValues["preferences"],
-                                         'intensywnie', self.formValues["extra"])
-        #trzeba jeszcze dni i intensywność
-        self.content = ft.Column(
-            controls=[
-                self.get_header(),
-                ft.Text(value=response, color=ft.Colors.BLACK, size=20)
-            ]
-        )
-        self.update()
-    '''
-    def run_prompt(self):
-            
-            self.content = ft.Column(
-                controls=[
-                    self.get_header(),
-                    ft.ProgressRing(width=40, height=40, stroke_width=4),
-                    ft.Text("Generuję plan i obliczam trasy piesze...", size=16),
-                ]
-            )
-            self.update()
 
-
+    async def run_prompt(self):
+        self.show_loading("Trwa generowanie planu...")
+        try: 
             selected_names = [a.name for a in self.selected_attractions]
-            response = AI.generate_trip_plan(
+
+            #intensity values
+            if self.formValues["intensity"] == "intensywnie":
+                intensity = "Co najmniej 10 zabytków dziennie"
+                number = 10
+            elif self.formValues["intensity"] == "umiarkowanie":
+                intensity = "Około 7 zabytków dziennie"
+                number = 7
+            else: 
+                intensity = "Nie więcej niż 5 zabytków dziennie"
+                number = 5
+
+            number_of_attractions = min(number * int(self.formValues["days"]), len(self.city_attractions)) - len(selected_names)
+            city_attractions = [(a['name'], a['id']) for a in self.city_attractions][:number_of_attractions]
+
+            response = await asyncio.to_thread(
+                AI.generate_trip_plan,
                 self.client,
                 self.formValues["city"],
                 self.formValues["preselect"] == "Poleć mi",
                 selected_names,
+                city_attractions,
                 self.formValues["days"],
                 self.formValues["walking"],
                 self.formValues["preferences"],
-                self.formValues["intensity"],
+                intensity,
                 self.formValues["extra"],
             )
 
+            self.content = ft.Column(
+                        controls=[
+                            self.get_header(),
+                            ft.Text(value=response, color=ft.Colors.BLACK, size=20)
+                        ]
+                    )
+            self.update()
+        except Exception as e:
+            self.content = ft.Column(
+                        controls=[
+                            self.get_header(),
+                            ft.Text(value=f"Wystąpił błąd {e}", color=ft.Colors.RED, size=20)
+                            ]
+                        )
+            self.update()
+        finally:
+            self.hide_loading()
+            '''
             # tu buduje sie zakładki dla każdego dnia
             day_tabs = []
             day_views = []
@@ -375,7 +450,6 @@ class Application(ft.Container):
                                 size=12,
                             )
                         )
-
                 # Układ, lewo atrakcje, prawo mapka
                 day_view = ft.Row(
                     controls=[
@@ -417,12 +491,12 @@ class Application(ft.Container):
                     )
                 ],
                 expand=True,
-            )
+            )'''
             self.update()
 
-def form_run(page, phase, client, menu_return = None):
-    app = Application(phase = phase, client = client)
-
+def form_run(page, phase, client, menu_return = None, loading = None, loading_text = "Trwa poberanie zabytków z bazy..."):
+    app = Application(phase = phase, client = client, loading = loading, loading_text=loading_text)
+    app.expand = True
     page.appbar = ft.AppBar(
         leading=ft.Container(
             content=ft.FilledButton("ZACZNIJ OD POCZĄTKU", on_click=lambda e: menu_return(), width=250, height=50),

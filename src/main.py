@@ -35,12 +35,19 @@ def main(page: ft.Page):
     page.window.min_width = 450
     page.window.min_height = 750
     page.window.resizable = True
-    page.window.center()
+    page.run_task(page.window.center)
 
     #loading overlay
+    loading_text = ft.Text("Trwa pobieranie zabytków z bazy...", color=ft.Colors.BLACK, size=16)
+
     loading = ft.Container(
         visible = False,
         expand = True,
+        left=0,
+        top=0,
+        right=0,
+        bottom=0,
+        bgcolor="#ffffff",
         alignment = ft.Alignment.CENTER,
         content = ft.Column(
             [
@@ -53,7 +60,7 @@ def main(page: ft.Page):
                     height =200,
                     scale = 2.0
                 ),
-                ft.Text("Trwa generowanie planu...", color = ft.Colors.BLACK, size = 16),
+                loading_text,
             ],
             alignment=ft.MainAxisAlignment.CENTER,
             horizontal_alignment=ft.CrossAxisAlignment.CENTER,
@@ -64,7 +71,7 @@ def main(page: ft.Page):
     
     def run(phase, client = client):
         page.clean()
-        form.form_run(page, menu_return=menu, phase = phase, client = client)
+        form.form_run(page, menu_return=menu, phase = phase, client = client, loading = loading, loading_text=loading_text)
         
     def more_info(phase):
         page.clean()
