@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 from google import genai
 
 MODEL = 'gemini-3.5-flash-lite'
-SYSTEM_INSTRUCTIONS ='Rola: Asystent planowania podróży. Jeśli coś jest podane jako input ma byc traktowane jako źródło prawny i nie należy szukać dodatkowo tych samych informacji.'
+SYSTEM_INSTRUCTIONS ='Rola: Asystent planowania podróży. Jeśli coś jest podane jako input ma byc traktowane jako źródło prawdy i nie należy szukać dodatkowo tych samych informacji.'
 
 
 resp_schema = {
@@ -23,11 +23,11 @@ resp_schema = {
                                                             'attractions' : {'type': 'array', 'description': 'List of attractions planned for the day and in correct order',
                                                             'items' : {'type': 'object',
                                                                         'additionalProperties' : False,
-                                                                        'required': ['attraction_name', 'attraction_location', 'attraction_description'],
+                                                                        'required': ['attraction_name','attraction_description'],
                                                                         'properties' : {
                                                                             'attraction_name': {'type': 'string', 'description': 'Only one monument name'},
                                                                             'attraction_id': {'type': 'integer', 'description': 'Attraction id from the list'},
-                                                                            'attraction_location': {'type': 'string', 'description': 'Adress or instructions how to get there'},
+                                                                            #'attraction_location': {'type': 'string', 'description': 'Adress or instructions how to get there'},
                                                                             'attraction_description' : {'type': 'string', 'description' : 'Short description of the monument, e.g. history'},
                                                                             }
                                                                         }
@@ -52,9 +52,9 @@ def environment_preparation():
 
 def generate_input( city, suggest_attractions, attractions_list,city_attractions, days, mainly_on_foot, preferences, intensity, additional_info):
     prompt = "Zadanie: utworzenie planu zwiedzania dopasowanego do preferencji użytkownika\n"
-    prompt += "Należy używać wyłącznie atrakcji z sekcji 'DOSTĘPNE ATRAKCJE' i zwracać nazwy oraz odpowiadające im identyfikatory IDENTYCZNE jak te przesłane w sekcji 'DOSTĘPNE ATRAKCJE'.\n"
+    prompt += "Należy używać wyłącznie atrakcji z sekcji 'DOSTĘPNE ATRAKCJE'(nazwy i id identyczne).\n"
     prompt += "Plan musi być optymalny - atrakcje położone blisko powinny być zgrupowane w ramach jednego dnia.\n"
-    prompt += "Należy uwzględnić wszystkie zabytki z sekcji 'ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ'."
+    prompt += "Należy uwzględnić wszystkie zabytki z sekcji 'KONIECZNIE UWZGLĘDNIJ'."
     prompt += "Jeśli jest ich za dużo, trzeba ograniczyć je do najpopularniejszych, i uzasadnić wybór w sekji trip_tips\n"
     prompt += "Jeśli wybranych atrakcji jest za mało na dany dzień i wybraną intensywność,"
     prompt += "plan powinien być uzupełniony o nowe z listy 'DOSTĘPNE ATRAKCJE', a informacja ta powinna zostać uwzględniona w trip_tips \n" 
@@ -62,16 +62,16 @@ def generate_input( city, suggest_attractions, attractions_list,city_attractions
     prompt += f"MIASTO: {city}\nLICZBA DNI: {days}\nINTENSYWNOŚĆ ZWIEDZANIA: {intensity}\n"
 
     if not suggest_attractions:
-        prompt += f"ATRAKCJE, KTÓRE KONIECZNIE TRZEBA UWZGLĘDNIĆ: {', '.join(attractions_list)}\n"
+        prompt += f"KONIECZNIE UWZGLĘDNIJ: {','.join(attractions_list)}\n"
 
-    format = ", ".join(f"{id}:{name}" for name, id in city_attractions)
+    format = ",".join(f"{id}:{name}" for name, id in city_attractions)
     prompt += f"DOSTĘPNE ATRAKCJE Z INDEKSAMI: {format}\n"
 
 
     if mainly_on_foot:
         prompt += "PORUSZAM SIĘ GŁÓWNIE PIESZO\n"
     if preferences:
-        prompt += f"PREFERENCJE ODNOŚNIE ZWIEDZANIA: {', '.join(preferences)}\n"
+        prompt += f"PREFERENCJE ZWIEDZANIA: {','.join(preferences)}\n"
     if additional_info:
         prompt += f"DODATKOWE UWAGI: {additional_info}"
 

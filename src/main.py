@@ -43,6 +43,11 @@ def main(page: ft.Page):
     loading = ft.Container(
         visible = False,
         expand = True,
+        left=0,
+        top=0,
+        right=0,
+        bottom=0,
+        bgcolor="#ffffff",
         alignment = ft.Alignment.CENTER,
         content = ft.Column(
             [

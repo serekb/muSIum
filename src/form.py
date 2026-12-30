@@ -89,11 +89,7 @@ class Application(ft.Container):
 
         self.content = self.build_content()
 
-    def show_loading(self, message, clear_window):
-        if clear_window:
-        #cleaning window
-            self.content = ft.Column(controls = [])
-            self.update()
+    def show_loading(self, message):
         
         if self.loading is not None:
             self.loading_text.value = message
@@ -169,7 +165,7 @@ class Application(ft.Container):
         self.update()
 
     async def get_attractions(self):
-        self.show_loading("Trwa pobieranie zabytków z bazy...", True)
+        self.show_loading("Trwa pobieranie zabytków z bazy...")
         try:
             self.city_attractions = await asyncio.to_thread(
             map.get_city_attractions,
@@ -270,18 +266,23 @@ class Application(ft.Container):
         e.control.update()
 
     async def run_prompt(self):
-        self.show_loading("Trwa generowanie planu...", True)
+        self.show_loading("Trwa generowanie planu...")
         try: 
             selected_names = [a.name for a in self.selected_attractions]
-            city_attractions = [(a['name'], a['id']) for a in self.city_attractions]
 
             #intensity values
             if self.formValues["intensity"] == "intensywnie":
                 intensity = "Co najmniej 10 zabytków dziennie"
+                number = 10
             elif self.formValues["intensity"] == "umiarkowanie":
                 intensity = "Około 7 zabytków dziennie"
+                number = 7
             else: 
                 intensity = "Nie więcej niż 5 zabytków dziennie"
+                number = 5
+
+            number_of_attractions = min(number * int(self.formValues["days"]), len(self.city_attractions)) - len(selected_names)
+            city_attractions = [(a['name'], a['id']) for a in self.city_attractions][:number_of_attractions]
 
             response = await asyncio.to_thread(
                 AI.generate_trip_plan,
