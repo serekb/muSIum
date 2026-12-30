@@ -24,7 +24,7 @@ def get_city_attractions(city_name: str, limit: int = 10) -> list[dict]:
         return []
     lat, lon = nom.json()[0]["lat"], nom.json()[0]["lon"]
 
-    around = f'["wikidata"]["name"](around:5000,{lat},{lon});'
+    around = f'["wikidata"]["name"](around:10000,{lat},{lon});'
     query = f"""
     [out:json][timeout:25];
     (

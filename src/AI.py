@@ -58,6 +58,7 @@ def generate_input( city, suggest_attractions, attractions_list,city_attractions
     prompt += "Jeśli jest ich za dużo, trzeba ograniczyć je do najpopularniejszych, i uzasadnić wybór w sekji trip_tips\n"
     prompt += "Jeśli wybranych atrakcji jest za mało na dany dzień i wybraną intensywność,"
     prompt += "plan powinien być uzupełniony o nowe z listy 'DOSTĘPNE ATRAKCJE', a informacja ta powinna zostać uwzględniona w trip_tips \n" 
+    prompt += "Jeśli atrakcji na liście 'DOSTĘPNE ATRAKCJE' jest za mało należy skrócić długość trwania wycieczki, tak aby zgadzała się intensywność, a fakt ten należy uwzględnić w sekcji trip_tips.\n"
     prompt += f"MIASTO: {city}\nLICZBA DNI: {days}\nINTENSYWNOŚĆ ZWIEDZANIA: {intensity}\n"
 
     if not suggest_attractions:
